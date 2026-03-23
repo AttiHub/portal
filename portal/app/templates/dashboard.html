@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MERIDIAN - Dashboard</title>
+    <link rel="stylesheet" href="/static/css/main.css">
+</head>
+<body>
+    <div class="classification-banner">
+        UNCLASSIFIED // FOUO
+    </div>
+
+    <nav class="top-nav">
+        <div class="nav-brand">MERIDIAN</div>
+        <div class="nav-links">
+            <a href="/api/documents/dashboard" class="active">Documents</a>
+            <a href="/api/personnel/">Personnel</a>
+            <a href="/api/interagency/feeds">Interagency</a>
+            {% if user.role.value in ('SYS_ADMIN', 'ORG_ADMIN') %}
+            <a href="/admin/">Admin</a>
+            <a href="/api/audit/">Audit Log</a>
+            {% endif %}
+        </div>
+        <div class="nav-user">
+            <span>{{ user.last_name }}, {{ user.first_name }}</span>
+            <span class="badge badge-clearance">{{ user.clearance_level }}</span>
+            <span class="badge badge-role">{{ user.role.value }}</span>
+            <form method="POST" action="/logout" style="display:inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline">Logout</button>
+            </form>
+        </div>
+    </nav>
+
+    <main class="container">
+        <div class="page-header">
+            <h2>My Documents</h2>
+            <div class="actions">
+                <a href="#" class="btn btn-primary" onclick="document.getElementById('upload-modal').style.display='block'">Upload Document</a>
+            </div>
+        </div>
+
+        <div class="search-bar">
+            <input type="text" id="doc-search" placeholder="Search documents..." onkeyup="searchDocuments(this.value)">
+            <select id="status-filter" onchange="filterByStatus(this.value)">
+                <option value="">All Statuses</option>
+                <option value="DRAFT">Draft</option>
+                <option value="PENDING_REVIEW">Pending Review</option>
+                <option value="APPROVED">Approved</option>
+                <option value="DISSEMINATED">Disseminated</option>
+                <option value="ARCHIVED">Archived</option>
+            </select>
+        </div>
+
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Serial</th>
+                    <th>Title</th>
+                    <th>Classification</th>
+                    <th>Status</th>
+                    <th>Type</th>
+                    <th>Updated</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for doc in documents %}
+                <tr>
+                    <td class="mono">{{ doc.serial_number }}</td>
+                    <td><a href="/api/documents/{{ doc.uuid }}">{{ doc.title }}</a></td>
+                    <td><span class="badge badge-class-{{ doc.classification_level }}">{{ doc.classification_level }}</span></td>
+                    <td><span class="badge badge-status-{{ doc.status.value|lower }}">{{ doc.status.value }}</span></td>
+                    <td>{{ doc.document_type or '-' }}</td>
+                    <td>{{ doc.updated_at.strftime('%Y-%m-%d %H:%M') if doc.updated_at else '-' }}</td>
+                    <td>
+                        <a href="/api/documents/{{ doc.uuid }}/download" class="btn btn-xs">Download</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </main>
+
+    <div id="upload-modal" class="modal" style="display:none">
+        <div class="modal-content">
+            <span class="close" onclick="document.getElementById('upload-modal').style.display='none'">&times;</span>
+            <h3>Upload Document</h3>
+            <form method="POST" action="/api/documents/" enctype="multipart/form-data">
+                <div class="form-group">
+                    <label>File</label>
+                    <input type="file" name="file" required>
+                </div>
+                <div class="form-group">
+                    <label>Title</label>
+                    <input type="text" name="title" required>
+                </div>
+                <div class="form-group">
+                    <label>Classification</label>
+                    <select name="classification">
+                        <option value="0">UNCLASSIFIED</option>
+                        <option value="1">CUI</option>
+                        <option value="2">CONFIDENTIAL</option>
+                        <option value="3">SECRET</option>
+                        <option value="4">TOP SECRET</option>
+                        <option value="5">TS/SCI</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Caveats</label>
+                    <input type="text" name="caveats" placeholder="e.g., NOFORN, REL TO FVEY">
+                </div>
+                <div class="form-group">
+                    <label>Compartments (comma-separated)</label>
+                    <input type="text" name="compartments" placeholder="e.g., HCS, SI, TK">
+                </div>
+                <div class="form-group">
+                    <label>Document Type</label>
+                    <select name="document_type">
+                        <option value="IIR">Intelligence Information Report</option>
+                        <option value="INTSUM">Intelligence Summary</option>
+                        <option value="SITREP">Situation Report</option>
+                        <option value="TECHINT">Technical Intelligence</option>
+                        <option value="SIGINT">Signals Intelligence</option>
+                        <option value="OTHER">Other</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Upload</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="classification-banner">
+        UNCLASSIFIED // FOUO
+    </div>
+
+    <script src="/static/js/dashboard.js"></script>
+</body>
+</html>

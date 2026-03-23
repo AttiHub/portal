@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MERIDIAN - Login</title>
+    <link rel="stylesheet" href="/static/css/main.css">
+</head>
+<body class="login-body">
+    <div class="login-banner classification-banner">
+        UNCLASSIFIED // FOUO
+    </div>
+    <div class="login-container">
+        <div class="login-header">
+            <img src="/static/img/meridian_logo.png" alt="MERIDIAN" class="login-logo">
+            <h1>MERIDIAN Portal</h1>
+            <p class="login-subtitle">Multi-Entity Resource Integration, Dissemination & Intelligence Access Network</p>
+        </div>
+
+        {% if error %}
+        <div class="alert alert-danger">{{ error }}</div>
+        {% endif %}
+
+        <form method="POST" action="/login">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
+
+            <div class="form-group">
+                <label for="username">Username / EDIPI</label>
+                <input type="text" id="username" name="username" required
+                       autocomplete="username" maxlength="64"
+                       value="{{ request.form.get('username', '') }}">
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" required
+                       autocomplete="current-password">
+            </div>
+
+            <div class="form-group">
+                <label for="totp_code">MFA Code (if enabled)</label>
+                <input type="text" id="totp_code" name="totp_code"
+                       autocomplete="one-time-code" maxlength="6"
+                       placeholder="6-digit code">
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+        </form>
+
+        <div class="login-footer">
+            <p>Use of this system constitutes consent to monitoring per AR 25-2 and DoD Directive 5200.28.</p>
+            <p>Unauthorized access is a violation of 18 U.S.C. § 1030.</p>
+        </div>
+    </div>
+
+    <div class="login-banner classification-banner">
+        UNCLASSIFIED // FOUO
+    </div>
+</body>
+</html>

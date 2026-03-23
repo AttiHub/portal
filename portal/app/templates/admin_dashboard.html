@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>MERIDIAN - Administration</title>
+    <link rel="stylesheet" href="/static/css/main.css">
+</head>
+<body>
+    <div class="classification-banner">UNCLASSIFIED // FOUO</div>
+
+    <nav class="top-nav">
+        <div class="nav-brand">MERIDIAN Admin</div>
+        <div class="nav-links">
+            <a href="/api/documents/dashboard">Documents</a>
+            <a href="/admin/" class="active">Admin</a>
+            <a href="/api/audit/">Audit</a>
+        </div>
+    </nav>
+
+    <main class="container">
+        <h2>System Administration</h2>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-value">{{ user_count }}</div>
+                <div class="stat-label">Active Users</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">{{ doc_count }}</div>
+                <div class="stat-label">Documents</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">{{ pending_count }}</div>
+                <div class="stat-label">Pending Review</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">{{ feed_count }}</div>
+                <div class="stat-label">Active Feeds</div>
+            </div>
+        </div>
+
+        <div class="admin-section">
+            <h3>Quick Actions</h3>
+            <div class="action-grid">
+                <button class="btn" onclick="runDiagnostic('disk')">Disk Usage</button>
+                <button class="btn" onclick="runDiagnostic('memory')">Memory Status</button>
+                <button class="btn" onclick="runDiagnostic('connections')">Active Connections</button>
+                <button class="btn" onclick="flushCache()">Flush Cache</button>
+                <button class="btn" onclick="cleanupTemp()">Cleanup Temp Files</button>
+            </div>
+        </div>
+
+        <div class="admin-section">
+            <h3>Recent Audit Events</h3>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>User</th>
+                        <th>Action</th>
+                        <th>Resource</th>
+                        <th>IP</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entry in recent_audit %}
+                    <tr>
+                        <td>{{ entry.timestamp.strftime('%m/%d %H:%M:%S') if entry.timestamp else '-' }}</td>
+                        <td>{{ entry.username or '-' }}</td>
+                        <td>{{ entry.action }}</td>
+                        <td>{{ entry.resource_type or '-' }}/{{ entry.resource_id or '-' }}</td>
+                        <td class="mono">{{ entry.source_ip or '-' }}</td>
+                        <td>{{ 'OK' if entry.success else 'FAIL' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="admin-section">
+            <h3>Database Query</h3>
+            <div class="query-box">
+                <textarea id="sql-query" rows="3" placeholder="SELECT ... (read-only queries only)"></textarea>
+                <button class="btn btn-primary" onclick="runQuery()">Execute</button>
+            </div>
+            <div id="query-results"></div>
+        </div>
+
+        <div class="admin-section">
+            <h3>Network Diagnostic</h3>
+            <div class="form-inline">
+                <select id="diag-type">
+                    <option value="ping">Ping</option>
+                    <option value="dns">DNS Lookup</option>
+                    <option value="cert_check">Certificate Check</option>
+                </select>
+                <input type="text" id="diag-target" placeholder="hostname or IP">
+                <button class="btn" onclick="runTargetedDiagnostic()">Run</button>
+            </div>
+            <pre id="diag-output" class="output-box"></pre>
+        </div>
+    </main>
+
+    <script src="/static/js/admin.js"></script>
+</body>
+</html>

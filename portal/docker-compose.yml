@@ -1,0 +1,106 @@
+version: "3.8"
+
+services:
+  web:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      FLASK_ENV: production
+      SECRET_KEY: ${SECRET_KEY:-meridian-prod-key-2024}
+      DATABASE_URL: postgresql://meridian_app:m3r1d1an_db@db:5432/meridian
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      DOCUMENT_STORAGE_PATH: /opt/meridian/docstore
+      DOCUMENT_ENCRYPTION_KEY: ${DOC_ENC_KEY:-aes256-meridian-default}
+      TEMP_CONVERSION_PATH: /tmp/meridian_conv
+      LDAP_HOST: ${LDAP_HOST:-ldap://ldap:389}
+      LDAP_BASE_DN: ${LDAP_BASE_DN:-ou=personnel,dc=meridian,dc=mil}
+      LDAP_BIND_DN: ${LDAP_BIND_DN:-cn=app,dc=meridian,dc=mil}
+      LDAP_BIND_PASSWORD: ${LDAP_BIND_PW:-}
+      AUDIT_LOG_PATH: /var/log/meridian/audit.log
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+    volumes:
+      - docstore:/opt/meridian/docstore
+      - logs:/var/log/meridian
+      - ./certs:/opt/meridian/certs:ro
+    depends_on:
+      - db
+      - redis
+    restart: unless-stopped
+    networks:
+      - meridian-net
+
+  worker:
+    build: .
+    command: celery -A app.tasks worker --loglevel=info --concurrency=4
+    environment:
+      FLASK_ENV: production
+      SECRET_KEY: ${SECRET_KEY:-meridian-prod-key-2024}
+      DATABASE_URL: postgresql://meridian_app:m3r1d1an_db@db:5432/meridian
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      DOCUMENT_STORAGE_PATH: /opt/meridian/docstore
+      DOCUMENT_ENCRYPTION_KEY: ${DOC_ENC_KEY:-aes256-meridian-default}
+    volumes:
+      - docstore:/opt/meridian/docstore
+    depends_on:
+      - db
+      - redis
+    restart: unless-stopped
+    networks:
+      - meridian-net
+
+  beat:
+    build: .
+    command: celery -A app.tasks beat --loglevel=info
+    environment:
+      FLASK_ENV: production
+      SECRET_KEY: ${SECRET_KEY:-meridian-prod-key-2024}
+      DATABASE_URL: postgresql://meridian_app:m3r1d1an_db@db:5432/meridian
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+    depends_on:
+      - db
+      - redis
+    restart: unless-stopped
+    networks:
+      - meridian-net
+
+  db:
+    image: postgres:14-bookworm
+    environment:
+      POSTGRES_DB: meridian
+      POSTGRES_USER: meridian_app
+      POSTGRES_PASSWORD: m3r1d1an_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/init_db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    restart: unless-stopped
+    networks:
+      - meridian-net
+
+  redis:
+    image: redis:7-bookworm
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    restart: unless-stopped
+    networks:
+      - meridian-net
+
+volumes:
+  pgdata:
+  docstore:
+  redisdata:
+  logs:
+
+networks:
+  meridian-net:
+    driver: bridge

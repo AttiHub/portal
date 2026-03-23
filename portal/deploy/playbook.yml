@@ -1,0 +1,148 @@
+---
+- name: Deploy MERIDIAN to RHEL 8 target
+  hosts: meridian_servers
+  become: yes
+  vars:
+    app_user: meridian
+    app_dir: /opt/meridian
+    venv_dir: /opt/meridian/venv
+    config_dir: /etc/meridian
+    log_dir: /var/log/meridian
+    docstore_dir: /opt/meridian/docstore
+    nginx_conf: /etc/nginx/conf.d/meridian.conf
+    systemd_unit: /etc/systemd/system/meridian.service
+    celery_unit: /etc/systemd/system/meridian-celery.service
+
+  tasks:
+    - name: Install system dependencies
+      dnf:
+        name:
+          - python39
+          - python39-devel
+          - gcc
+          - openldap-devel
+          - postgresql-devel
+          - libxml2-devel
+          - libxslt-devel
+          - nginx
+          - redis
+          - wkhtmltopdf
+        state: present
+
+    - name: Create application user
+      user:
+        name: "{{ app_user }}"
+        system: yes
+        shell: /sbin/nologin
+        home: "{{ app_dir }}"
+
+    - name: Create directories
+      file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+        mode: "0750"
+      loop:
+        - "{{ app_dir }}"
+        - "{{ config_dir }}"
+        - "{{ log_dir }}"
+        - "{{ docstore_dir }}"
+        - "{{ app_dir }}/certs"
+
+    - name: Copy application code
+      synchronize:
+        src: ../
+        dest: "{{ app_dir }}/"
+        rsync_opts:
+          - "--exclude=.git"
+          - "--exclude=__pycache__"
+          - "--exclude=*.pyc"
+          - "--exclude=node_modules"
+          - "--exclude=tests"
+
+    - name: Create virtual environment
+      command: python3.9 -m venv {{ venv_dir }}
+      args:
+        creates: "{{ venv_dir }}/bin/python"
+
+    - name: Install Python dependencies
+      pip:
+        requirements: "{{ app_dir }}/requirements.txt"
+        virtualenv: "{{ venv_dir }}"
+
+    - name: Deploy environment config
+      template:
+        src: templates/meridian.env.j2
+        dest: "{{ config_dir }}/meridian.env"
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+        mode: "0600"
+
+    - name: Deploy Gunicorn systemd unit
+      template:
+        src: templates/meridian.service.j2
+        dest: "{{ systemd_unit }}"
+      notify: restart meridian
+
+    - name: Deploy Celery systemd unit
+      template:
+        src: templates/meridian-celery.service.j2
+        dest: "{{ celery_unit }}"
+      notify: restart celery
+
+    - name: Deploy Nginx config
+      template:
+        src: templates/nginx-meridian.conf.j2
+        dest: "{{ nginx_conf }}"
+      notify: reload nginx
+
+    - name: Copy TLS certificates
+      copy:
+        src: "{{ item.src }}"
+        dest: "{{ app_dir }}/certs/{{ item.dest }}"
+        owner: "{{ app_user }}"
+        mode: "0600"
+      loop:
+        - { src: "certs/server.crt", dest: "server.crt" }
+        - { src: "certs/server.key", dest: "server.key" }
+        - { src: "certs/ca-chain.pem", dest: "ca-chain.pem" }
+      when: deploy_certs | default(false)
+
+    - name: Run database migrations
+      command: "{{ venv_dir }}/bin/flask db upgrade"
+      args:
+        chdir: "{{ app_dir }}"
+      environment:
+        FLASK_ENV: production
+      become_user: "{{ app_user }}"
+
+    - name: Enable and start services
+      systemd:
+        name: "{{ item }}"
+        enabled: yes
+        state: started
+        daemon_reload: yes
+      loop:
+        - redis
+        - meridian
+        - meridian-celery
+        - nginx
+
+  handlers:
+    - name: restart meridian
+      systemd:
+        name: meridian
+        state: restarted
+        daemon_reload: yes
+
+    - name: restart celery
+      systemd:
+        name: meridian-celery
+        state: restarted
+        daemon_reload: yes
+
+    - name: reload nginx
+      systemd:
+        name: nginx
+        state: reloaded
